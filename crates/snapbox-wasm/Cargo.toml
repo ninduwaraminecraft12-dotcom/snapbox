@@ -1,0 +1,12 @@
+[package]
+name = "snapbox-wasm"
+description = "Zero-import WebAssembly bindings for SnapBox core engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+snapbox-core = { path = "../snapbox-core" }

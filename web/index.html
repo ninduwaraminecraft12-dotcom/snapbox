@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SnapBox — Instant Time-Machine &amp; Surgical Undo Engine</title>
+  <style>
+    :root {
+      --bg-root: #070b14;
+      --bg-panel: #0e1526;
+      --bg-card: #121b30;
+      --bg-hover: #18243f;
+      --border: #1e2d4a;
+      --border-strong: #2d426b;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.16);
+      --indigo: #818cf8;
+      --green: #34d399;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --green-border: rgba(52, 211, 153, 0.35);
+      --red: #fb7185;
+      --red-bg: rgba(244, 63, 94, 0.14);
+      --red-border: rgba(251, 113, 133, 0.35);
+      --amber: #fbbf24;
+      --amber-bg: rgba(245, 158, 11, 0.15);
+      --mono: "JetBrains Mono", "Cascadia Code", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-root);
+      color: var(--text-main);
+      font-family: var(--sans);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      background: linear-gradient(180deg, #0f172a 0%, #0b1120 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-box {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #38bdf8 0%, #6366f1 100%);
+      display: grid;
+      place-items: center;
+      font-family: var(--mono);
+      font-weight: 800;
+      font-size: 16px;
+      color: #06101f;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .workspace-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 999px;
+      max-width: 360px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-chip {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stat-chip strong {
+      font-family: var(--mono);
+      color: var(--text-main);
+      font-size: 12px;
+    }
+
+    .stat-chip.dedup strong {
+      color: var(--green);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-main);
+      padding: 7px 12px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button:hover {
+      background: var(--bg-hover);
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #0284c7 0%, #4f46e5 100%);
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    button.primary:hover {
+      filter: brightness(1.1);
+    }
+
+    button.danger {
+      background: rgba(244, 63, 94, 0.14);
+      border-color: var(--red-border);
+      color: #fecdd3;
+    }
+
+    button.danger:hover {
+      background: rgba(244, 63, 94, 0.28);
+      border-color: var(--red);
+    }
+
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 350px 1fr;
+      min-height: 0;
+    }
+
+    .sidebar {
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .sidebar-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .snap-creator {
+      display: flex;
+      gap: 6px;
+    }
+
+    input, select {
+      background: var(--bg-root);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 12px;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-glow);
+    }
+
+    .snap-creator input {
+      flex: 1;
+    }
+
+    .timeline-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .snap-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      position: relative;
+    }
+
+    .snap-item:hover {
+      border-color: var(--border-strong);
+      background: var(--bg-hover);
+    }
+
+    .snap-item.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent), inset 0 0 18px var(--accent-glow);
+    }
+
+    .snap-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 5px;
+    }
+
+    .snap-id {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .agent-badge {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(129, 140, 248, 0.16);
+      color: #c7d2fe;
+      border: 1px solid rgba(129, 140, 248, 0.32);
+    }
+
+    .agent-badge.backup {
+      background: var(--amber-bg);
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.35);
+    }
+
+    .agent-badge.worktree {
+      background: var(--green-bg);
+      color: var(--green);
+      border-color: var(--green-border);
+    }
+
+    .snap-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      margin-bottom: 7px;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .snap-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .delta-pills {
+      display: flex;
+      gap: 6px;
+    }
+
+    .c-add { color: var(--green); }
+    .c-mod { color: var(--amber); }
+    .c-del { color: var(--red); }
+
+    .main-pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg-root);
+    }
+
+    .compare-bar {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 11px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .compare-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .compare-controls label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      font-weight: 700;
+    }
+
+    .diff-summary-bar {
+      padding: 9px 18px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(14, 21, 38, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      gap: 12px;
+    }
+
+    .diff-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .file-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .file-header {
+      background: var(--bg-card);
+      padding: 9px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .file-path-wrap {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .status-pill {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .status-added { background: var(--green-bg); color: var(--green); border: 1px solid var(--green-border); }
+    .status-modified { background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.35); }
+    .status-deleted { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+
+    .file-path {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-main);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .diff-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .hunk-row td {
+      background: rgba(56, 189, 248, 0.08);
+      color: #7dd3fc;
+      padding: 4px 12px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+    }
+
+    .line-num {
+      width: 46px;
+      text-align: right;
+      padding: 0 8px;
+      color: var(--text-dim);
+      user-select: none;
+      border-right: 1px solid rgba(30, 45, 74, 0.65);
+    }
+
+    .line-op {
+      width: 22px;
+      text-align: center;
+      user-select: none;
+      font-weight: 700;
+    }
+
+    .line-code {
+      padding: 0 12px 0 4px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    tr.op-add { background: var(--green-bg); }
+    tr.op-add .line-op, tr.op-add .line-code { color: #d1fae5; }
+    tr.op-add .line-num { color: var(--green); }
+
+    tr.op-del { background: var(--red-bg); }
+    tr.op-del .line-op, tr.op-del .line-code { color: #ffe4e6; }
+    tr.op-del .line-num { color: var(--red); }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      padding: 48px 24px;
+      color: var(--text-muted);
+      max-width: 440px;
+    }
+
+    .empty-state h3 {
+      color: var(--text-main);
+      font-size: 16px;
+      margin-bottom: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #13203b;
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      padding: 11px 16px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: all 0.2s ease;
+      z-index: 100;
+      max-width: 440px;
+    }
+
+    .toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { max-height: 38vh; border-right: none; border-bottom: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo-box">SB</div>
+      <div>
+        <div class="brand-title">
+          SnapBox Time-Machine
+          <span class="workspace-pill" id="workspacePath">loading...</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-stats">
+      <div class="stat-chip">Snapshots <strong id="statSnaps">0</strong></div>
+      <div class="stat-chip">SHA-256 Blobs <strong id="statBlobs">0</strong></div>
+      <div class="stat-chip">Physical <strong id="statPhys">0 B</strong> / <span id="statLogi">0 B</span></div>
+      <div class="stat-chip dedup">Dedup Saved <strong id="statSaved">0%</strong></div>
+    </div>
+
+    <div class="header-actions">
+      <button onclick="refreshAll()" title="Reload snapshots and live worktree diff">Refresh</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="snap-creator">
+          <input id="newSnapLabel" type="text" placeholder="Checkpoint label (e.g. before auth refactor)" onkeydown="if(event.key==='Enter')createSnap()" />
+          <button class="primary" onclick="createSnap()">+ Snap</button>
+        </div>
+      </div>
+      <div class="timeline-list" id="timelineList"></div>
+    </aside>
+
+    <main class="main-pane">
+      <div class="compare-bar">
+        <div class="compare-controls">
+          <label for="fromSelect">From</label>
+          <select id="fromSelect" onchange="loadDiff()"></select>
+          <button onclick="swapRefs()" title="Swap From and To">⇄</button>
+          <label for="toSelect">To</label>
+          <select id="toSelect" onchange="loadDiff()"></select>
+          <input id="filterInput" type="text" placeholder="Filter glob (e.g. src/**/*.rs)" oninput="debouncedDiff()" />
+        </div>
+        <div class="compare-controls">
+          <button onclick="restoreTarget(true)" title="Preview file actions without modifying disk">Dry-Run Restore</button>
+          <button class="danger" onclick="restoreTarget(false)" title="Restore workspace to 'From' snapshot (with auto-backup)">Restore to Base</button>
+        </div>
+      </div>
+
+      <div class="diff-summary-bar" id="diffSummaryBar">
+        <span id="diffSummaryText">Select a snapshot to inspect unified Myers line diffs.</span>
+        <span id="diffLineTotals" style="font-family: var(--mono);"></span>
+      </div>
+
+      <div class="diff-scroll" id="diffContainer"></div>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let snapshots = [];
+    let activeSnapId = "WORKTREE";
+    let debounceTimer = null;
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return "0 B";
+      const units = ["B", "KB", "MB", "GB"];
+      const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      const val = bytes / Math.pow(1024, i);
+      return `${val >= 10 || i === 0 ? val.toFixed(0) : val.toFixed(1)} ${units[i]}`;
+    }
+
+    function formatTime(ms) {
+      if (!ms) return "";
+      const d = new Date(ms);
+      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("visible");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove("visible"), 4200);
+    }
+
+    function debouncedDiff() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(loadDiff, 200);
+    }
+
+    async function refreshAll(preserveSelection = true) {
+      try {
+        const res = await fetch("/api/status");
+        const data = await res.json();
+        snapshots = data.snapshots || [];
+
+        document.getElementById("workspacePath").textContent = data.workspace || ".";
+        const st = data.storage || {};
+        document.getElementById("statSnaps").textContent = st.snapshot_count ?? snapshots.length;
+        document.getElementById("statBlobs").textContent = st.unique_blobs ?? 0;
+        document.getElementById("statPhys").textContent = formatBytes(st.physical_bytes || 0);
+        document.getElementById("statLogi").textContent = formatBytes(st.logical_bytes || 0);
+        document.getElementById("statSaved").textContent = `${(st.saved_percent || 0).toFixed(1)}%`;
+
+        renderTimeline();
+        populateSelectors(preserveSelection);
+        await loadDiff();
+      } catch (err) {
+        showToast("Failed to load repository status: " + err.message);
+      }
+    }
+
+    function renderTimeline() {
+      const list = document.getElementById("timelineList");
+      let html = `
+        <div class="snap-item ${activeSnapId === "WORKTREE" ? "active" : ""}" onclick="selectWorktree()">
+          <div class="snap-top">
+            <span class="snap-id">WORKTREE (Live Disk)</span>
+            <span class="agent-badge worktree">LIVE</span>
+          </div>
+          <div class="snap-label">Uncommitted working tree changes vs HEAD</div>
+          <div class="snap-meta">
+            <span>Compare HEAD → WORKTREE</span>
+          </div>
+        </div>
+      `;
+
+      for (const s of snapshots) {
+        const isBackup = s.kind === "auto-backup";
+        const stats = s.stats || {};
+        html += `
+          <div class="snap-item ${activeSnapId === s.snap_id ? "active" : ""}" onclick="selectSnapshot('${escapeHtml(s.snap_id)}')">
+            <div class="snap-top">
+              <span class="snap-id">#${s.seq} · ${escapeHtml(s.snap_id)}</span>
+              <span class="agent-badge ${isBackup ? "backup" : ""}">${escapeHtml(s.agent || s.kind)}</span>
+            </div>
+            <div class="snap-label">${escapeHtml(s.label || "(no label)")}</div>
+            <div class="snap-meta">
+              <div class="delta-pills">
+                <span class="c-add">+${stats.added || 0}</span>
+                <span class="c-mod">~${stats.modified || 0}</span>
+                <span class="c-del">-${stats.deleted || 0}</span>
+                <span>(${stats.total_files || 0} files)</span>
+              </div>
+              <span>${formatTime(s.timestamp_ms)}</span>
+            </div>
+          </div>
+        `;
+      }
+      list.innerHTML = html;
+    }
+
+    function populateSelectors(preserve) {
+      const fromEl = document.getElementById("fromSelect");
+      const toEl = document.getElementById("toSelect");
+      const prevFrom = fromEl.value;
+      const prevTo = toEl.value;
+
+      const options = [`<option value="WORKTREE">WORKTREE (Live)</option>`];
+      for (const s of snapshots) {
+        options.push(`<option value="${escapeHtml(s.snap_id)}">#${s.seq} ${escapeHtml(s.snap_id)} — ${escapeHtml(s.label.slice(0, 28))}</option>`);
+      }
+
+      fromEl.innerHTML = options.join("");
+      toEl.innerHTML = options.join("");
+
+      if (snapshots.length === 0) {
+        fromEl.value = "WORKTREE";
+        toEl.value = "WORKTREE";
+        return;
+      }
+
+      if (preserve && prevFrom && prevTo && [...fromEl.options].some(o => o.value === prevFrom)) {
+        fromEl.value = prevFrom;
+        toEl.value = prevTo;
+      } else {
+        fromEl.value = snapshots[0].snap_id;
+        toEl.value = "WORKTREE";
+      }
+    }
+
+    function selectWorktree() {
+      activeSnapId = "WORKTREE";
+      renderTimeline();
+      if (snapshots.length > 0) {
+        document.getElementById("fromSelect").value = snapshots[0].snap_id;
+        document.getElementById("toSelect").value = "WORKTREE";
+      }
+      loadDiff();
+    }
+
+    function selectSnapshot(snapId) {
+      activeSnapId = snapId;
+      renderTimeline();
+      const idx = snapshots.findIndex(s => s.snap_id === snapId);
+      if (idx === -1) return;
+      const snap = snapshots[idx];
+      const parentId = snap.parent_id;
+      if (parentId && snapshots.some(s => s.snap_id === parentId)) {
+        document.getElementById("fromSelect").value = parentId;
+        document.getElementById("toSelect").value = snapId;
+      } else {
+        document.getElementById("fromSelect").value = snapId;
+        document.getElementById("toSelect").value = "WORKTREE";
+      }
+      loadDiff();
+    }
+
+    function swapRefs() {
+      const fromEl = document.getElementById("fromSelect");
+      const toEl = document.getElementById("toSelect");
+      const tmp = fromEl.value;
+      fromEl.value = toEl.value;
+      toEl.value = tmp;
+      loadDiff();
+    }
+
+    async function loadDiff() {
+      const container = document.getElementById("diffContainer");
+      if (snapshots.length === 0) {
+        document.getElementById("diffSummaryText").textContent = "No snapshots created yet.";
+        document.getElementById("diffLineTotals").textContent = "";
+        container.innerHTML = `
+          <div class="empty-state">
+            <h3>Ready for Instant Time-Travel</h3>
+            <p>Create your first SHA-256 content-addressed checkpoint on the left or run <code>snapbox snap "initial"</code>.</p>
+          </div>`;
+        return;
+      }
+
+      const from = document.getElementById("fromSelect").value;
+      const to = document.getElementById("toSelect").value;
+      const filter = document.getElementById("filterInput").value.trim();
+
+      const params = new URLSearchParams({ from, to });
+      if (filter) params.set("filter", filter);
+
+      try {
+        const res = await fetch(`/api/diff?${params.toString()}`);
+        const report = await res.json();
+        if (report.error) {
+          showToast(report.error);
+          return;
+        }
+        renderDiffReport(report);
+      } catch (err) {
+        showToast("Diff request failed: " + err.message);
+      }
+    }
+
+    function renderDiffReport(report) {
+      const summary = document.getElementById("diffSummaryText");
+      const totals = document.getElementById("diffLineTotals");
+      const container = document.getElementById("diffContainer");
+
+      const files = report.files || [];
+      summary.innerHTML = `Comparing <strong>${escapeHtml(report.from_ref)}</strong> → <strong>${escapeHtml(report.to_ref)}</strong> · ${files.length} changed file(s) (<span class="c-add">+${report.added_files} added</span>, <span class="c-mod">~${report.modified_files} modified</span>, <span class="c-del">-${report.deleted_files} deleted</span>)`;
+      totals.innerHTML = `<span class="c-add">+${report.total_added_lines}</span> / <span class="c-del">-${report.total_deleted_lines}</span> lines`;
+
+      if (files.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <h3>Zero Differences</h3>
+            <p>Trees are byte-for-byte identical across all matching paths.</p>
+          </div>`;
+        return;
+      }
+
+      const restoreRef = report.from_ref !== "WORKTREE" ? report.from_ref : (report.to_ref !== "WORKTREE" ? report.to_ref : "");
+
+      container.innerHTML = files.map(file => {
+        const statusCls = `status-${file.status}`;
+        let rowsHtml = "";
+
+        if (file.is_binary) {
+          rowsHtml = `<tr class="hunk-row"><td colspan="4">Binary file changed (${escapeHtml(file.old_sha256 ? file.old_sha256.slice(0, 10) : "none")} → ${escapeHtml(file.new_sha256 ? file.new_sha256.slice(0, 10) : "none")})</td></tr>`;
+        } else {
+          for (const hunk of (file.hunks || [])) {
+            rowsHtml += `<tr class="hunk-row"><td colspan="4">${escapeHtml(hunk.header)}</td></tr>`;
+            for (const line of (hunk.lines || [])) {
+              const cls = line.op === "+" ? "op-add" : (line.op === "-" ? "op-del" : "");
+              const oldNo = line.old_lineno ?? "";
+              const newNo = line.new_lineno ?? "";
+              rowsHtml += `
+                <tr class="${cls}">
+                  <td class="line-num">${oldNo}</td>
+                  <td class="line-num">${newNo}</td>
+                  <td class="line-op">${escapeHtml(line.op)}</td>
+                  <td class="line-code">${escapeHtml(line.content)}</td>
+                </tr>`;
+            }
+          }
+        }
+
+        const surgicalBtn = restoreRef
+          ? `<button onclick="surgicalRestoreFile('${escapeHtml(restoreRef)}', '${escapeHtml(file.path)}')" title="Surgically restore only ${escapeHtml(file.path)} to ${escapeHtml(restoreRef)}">↶ Restore File</button>`
+          : "";
+
+        return `
+          <section class="file-card">
+            <div class="file-header">
+              <div class="file-path-wrap">
+                <span class="status-pill ${statusCls}">${escapeHtml(file.status)}</span>
+                <span class="file-path" title="${escapeHtml(file.path)}">${escapeHtml(file.path)}</span>
+              </div>
+              <div class="file-right">
+                <span class="c-add">+${file.added_lines}</span>
+                <span class="c-del">-${file.deleted_lines}</span>
+                ${surgicalBtn}
+              </div>
+            </div>
+            <table class="diff-table"><tbody>${rowsHtml}</tbody></table>
+          </section>`;
+      }).join("");
+    }
+
+    async function createSnap() {
+      const input = document.getElementById("newSnapLabel");
+      const label = input.value.trim() || "manual UI checkpoint";
+      try {
+        const res = await fetch("/api/snap", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ label, agent: "web-ui", kind: "checkpoint" })
+        });
+        const snap = await res.json();
+        if (snap.error) {
+          showToast("Error: " + snap.error);
+          return;
+        }
+        input.value = "";
+        showToast(`Created snapshot #${snap.seq} (${snap.snap_id})`);
+        await refreshAll(false);
+      } catch (err) {
+        showToast("Failed to create snapshot: " + err.message);
+      }
+    }
+
+    async function surgicalRestoreFile(targetSnapId, filePath) {
+      if (!confirm(`Surgically restore '${filePath}' from snapshot ${targetSnapId}?\n(An automatic safety backup snapshot will be created first.)`)) {
+        return;
+      }
+      await executeRestore(targetSnapId, [filePath], false);
+    }
+
+    async function restoreTarget(dryRun) {
+      const fromRef = document.getElementById("fromSelect").value;
+      if (!fromRef || fromRef === "WORKTREE") {
+        showToast("Select a snapshot in 'From' to restore.");
+        return;
+      }
+      const filter = document.getElementById("filterInput").value.trim();
+      const filters = filter ? [filter] : [];
+      if (!dryRun) {
+        const scope = filters.length ? `paths matching '${filter}'` : "the entire workspace";
+        if (!confirm(`Restore ${scope} to ${fromRef}?\n(An automatic safety backup snapshot will be created first.)`)) {
+          return;
+        }
+      }
+      await executeRestore(fromRef, filters, dryRun);
+    }
+
+    async function executeRestore(target, filters, dryRun) {
+      try {
+        const res = await fetch("/api/restore", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ target, filters, dry_run: dryRun, auto_backup: true })
+        });
+        const out = await res.json();
+        if (out.error) {
+          showToast("Restore error: " + out.error);
+          return;
+        }
+        const summary = `create=${out.created_count}, overwrite=${out.overwritten_count}, delete=${out.deleted_count}`;
+        if (dryRun) {
+          showToast(`Dry-Run Preview (${out.target_snap_id}): ${summary}`);
+        } else {
+          const bkp = out.backup_snap_id ? ` · auto-backup: ${out.backup_snap_id}` : "";
+          showToast(`Restored to ${out.target_snap_id} (${summary})${bkp}`);
+          await refreshAll(true);
+        }
+      } catch (err) {
+        showToast("Restore failed: " + err.message);
+      }
+    }
+
+    refreshAll(false);
+  </script>
+</body>
+</html>

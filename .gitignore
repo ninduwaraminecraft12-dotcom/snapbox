@@ -1,0 +1,7 @@
+/target
+/out
+/.snapbox
+/node_modules
+*.log
+.DS_Store
+Thumbs.db

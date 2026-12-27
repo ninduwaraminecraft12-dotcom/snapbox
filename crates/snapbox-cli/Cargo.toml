@@ -1,0 +1,13 @@
+[package]
+name = "snapbox-cli"
+description = "Instant content-addressed time-machine CLI, HTTP timeline server, and MCP server for AI coding agents"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "snapbox"
+path = "src/main.rs"
+
+[dependencies]
+snapbox-core = { path = "../snapbox-core" }

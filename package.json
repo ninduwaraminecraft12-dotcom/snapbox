@@ -1,0 +1,42 @@
+{
+  "name": "snapbox",
+  "version": "0.1.0",
+  "description": "Instant content-addressed time-machine, unified diff & surgical undo engine for AI coding agents (Rust + Zero-Import WASM + MCP)",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "snapbox": "./bin/snapbox.mjs",
+    "snapbox-mcp": "./bin/snapbox-mcp.mjs"
+  },
+  "exports": {
+    ".": "./js/index.mjs"
+  },
+  "files": [
+    "bin/",
+    "js/",
+    "wasm/",
+    "web/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node js/e2e_verify.mjs",
+    "start": "node bin/snapbox.mjs serve",
+    "mcp": "node bin/snapbox-mcp.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": [
+    "ai-agents",
+    "mcp",
+    "snapshot",
+    "undo",
+    "time-machine",
+    "claude-code",
+    "cursor",
+    "antigravity",
+    "rust",
+    "wasm"
+  ]
+}

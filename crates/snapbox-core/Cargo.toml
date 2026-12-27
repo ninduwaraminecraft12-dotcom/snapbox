@@ -1,0 +1,8 @@
+[package]
+name = "snapbox-core"
+description = "Zero-dependency content-addressed snapshot, Myers unified diff, surgical restore, and MCP engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
