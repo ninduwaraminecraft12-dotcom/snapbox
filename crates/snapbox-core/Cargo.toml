@@ -4,5 +4,8 @@ description = "Zero-dependency content-addressed snapshot, Myers unified diff, s
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]

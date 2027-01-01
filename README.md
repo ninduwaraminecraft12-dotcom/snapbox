@@ -1,5 +1,7 @@
 # SnapBox
 
+[![CI](https://github.com/ninduwaraminecraft12-dotcom/snapbox/actions/workflows/ci.yml/badge.svg)](https://github.com/ninduwaraminecraft12-dotcom/snapbox/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) ![Zero Dependencies](https://img.shields.io/badge/dependencies-zero%20(std%20only)-brightgreen.svg)
+
 **Instant content-addressed time-machine, Myers unified diff & surgical undo engine for AI coding agents.**
 
 Built with **100% pure Rust (`std` only, zero external crates)**, a **zero-import WebAssembly core (`snapbox.wasm`)**, a dark-mode **Timeline & Diff Viewer UI**, CLI command guard, and an **MCP JSON-RPC 2.0 server** for Claude Code, Antigravity (AGY), Cursor, Codex, and Gemini CLI.

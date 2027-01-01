@@ -10,6 +10,9 @@ members = [
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
+repository = "https://github.com/ninduwaraminecraft12-dotcom/snapbox"
+keywords = ["ai-agents","snapshot","undo","mcp","wasm"]
+categories = ["command-line-utilities","development-tools"]
 
 [profile.release]
 opt-level = 3

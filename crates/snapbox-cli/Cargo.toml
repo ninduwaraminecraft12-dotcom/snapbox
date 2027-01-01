@@ -4,6 +4,9 @@ description = "Instant content-addressed time-machine CLI, HTTP timeline server,
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [[bin]]
 name = "snapbox"
